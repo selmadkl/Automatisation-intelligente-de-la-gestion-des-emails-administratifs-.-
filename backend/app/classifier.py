@@ -7,7 +7,7 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.env
 
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
-MODEL      = os.getenv("OLLAMA_MODEL", "pfe-assistant")
+MODEL      = os.getenv("OLLAMA_MODEL", "mon-modele-email")
 
 def appel_llm(prompt):
     payload = {

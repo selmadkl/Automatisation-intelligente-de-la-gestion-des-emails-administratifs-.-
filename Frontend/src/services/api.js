@@ -13,5 +13,5 @@ const safeFetch = (url) =>
 export const fetchStats       = () => safeFetch(`${BASE}/stats`);
 export const fetchEmails      = () => safeFetch(`${BASE}/emails`);
 export const fetchEmail       = (id) => safeFetch(`${BASE}/emails/${id}`);
-export const fetchRecurrents  = () => safeFetch(`${BASE}/recurrents`);
+export const fetchRecurrents  = (jours = 30) => safeFetch(`${BASE}/recurrents?jours=${jours}`);
 export const fetchExpediteurs = () => safeFetch(`${BASE}/expediteurs`);

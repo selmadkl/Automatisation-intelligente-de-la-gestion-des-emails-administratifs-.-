@@ -3,13 +3,17 @@
 # ══════════════════════════════════════════════════════════════════
 
 def prompt_classification(sujet, corps):
-    return f"""### Instruction:
-Tu es un assistant intelligent pour une université. Analyse l'email et retourne STRICTEMENT un JSON avec ces clés :
-"categorie", "sous_categorie", "resume", "urgence".
-Utilise ces labels :
-- categorie : Demande_Pedagogique, Demande_Administrative, Partenariat, Support_Technique
-- sous_categorie : Suivi_Examens, Organisation_Enseignements, Encadrement_FinDeCycle, Offres_Formation, Gestion_Personnel, Logistique_Administrative, Directives_Hierarchie, Scolarité_Etudiant
-- urgence : Haute, Moyenne, Basse
+    return f"""###Tu es l'assistant administratif IA du département informatique de l'université (FGEI-UMMTO).
+    Ta mission est de classifier les emails entrants.Raisonne étape par étape AVANT de donner ta réponse finale :
+    ÉTAPE 1 - Identifie le sujet principal de l'email.
+    ÉTAPE 2 - Détermine la catégorie parmi : Demande_Pedagogique | Demande_Administrative | Partenariat | Support_Technique
+    ÉTAPE 3 - Détermine la sous-catégorie selon la catégorie :
+          - Demande_Administrative : Gestion_Personnel | Scolarite_Etudiant | Logistique_Administrative | Directives_Hierarchie
+          - Demande_Pedagogique   : Organisation_Enseignements | Suivi_Examens | Encadrement_FinDeCycle | Offres_Formation
+         - Partenariat ou Support_Technique : null
+    ÉTAPE 4 - Évalue l'urgence selon le contexte : Haute | Moyenne | Basse.
+    ÉTAPE 5 - Rédige un résumé .
+    Après ton raisonnement, retourne UNIQUEMENT ce bloc JSON valide :\"categorie\": \"...\", \"sous_categorie\": \"...\" ou null, \"resume\": \"...\", \"urgence\": \"...\".\"
 ### Input:
 Sujet: {sujet}
 Corps: {corps}

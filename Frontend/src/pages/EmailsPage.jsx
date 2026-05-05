@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import EmailsTable from "../components/EmailsTable";
 import EmailDetail from "../components/EmailDetail";
@@ -18,6 +19,15 @@ export default function EmailsPage() {
   const [filtre, setFiltre]               = useState("Tous");
   const [filtreCategorie, setFiltreCategorie] = useState("Toutes");
   const [filtreProfil, setFiltreProfil]   = useState("Tous");
+  const [searchParams] = useSearchParams();
+  const highlightId = searchParams.get('highlight');
+
+  useEffect(() => {
+    if (highlightId && emails.length > 0) {
+      const email = emails.find(e => e.message_id === highlightId);
+      if (email) setSelectedEmail(email);
+    }
+  }, [highlightId, emails]);
 
   const [traites, setTraites] = useState(() => {
     try { return JSON.parse(localStorage.getItem("emails_traites")) || []; }

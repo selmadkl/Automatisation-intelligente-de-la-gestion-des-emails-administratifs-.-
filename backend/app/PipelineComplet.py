@@ -52,26 +52,35 @@ def traiter_email_complet(msg, corps):
             profil         = profil_info.get('profil', 'Externe')
         )
         date_actuelle    = datetime.now().isoformat()
-        recurrence_info  = recurrence.analyser_recurrence(
-        id_email = msg.id,
-        resume   = resultat_llm.get('tag', ''),
-        date     = date_actuelle
-      )
+        recurrence_info = recurrence.analyser_recurrence(
+             id_email = msg.id,
+             sujet    = msg.subject or "",
+             resume   = resultat_llm.get('resume', ''),
+             date     = date_actuelle
+        )
         pieces_jointes = attachments_handler.sauvegarder_pieces_jointes(msg)
-        db.sauvegarder_final(
-             msg.id,
-             msg.thread_id,
-             msg.sender,
-             msg.subject,
-             corps_nettoye,
-             profil_info,
-             resultat_llm,
-             priorite_info,
-             attachments=pieces_jointes if pieces_jointes else None,
-             est_recurrent = int(recurrence_info['est_recurrent']),
-             nb_similaires = recurrence_info['nb_similaires']
+        groupe_id = None
+        if recurrence_info['est_recurrent']:
+            groupe_id = db.upsert_groupe_recurrent(
+                id_fondateur = recurrence_info['id_fondateur'],
+                sujet        = msg.subject or "",
+                date         = date_actuelle
             )
 
+        db.sauvegarder_final(
+            msg.id,
+            msg.thread_id,
+            msg.sender,
+            msg.subject,
+            corps_nettoye,
+            profil_info,
+            resultat_llm,
+            priorite_info,
+            attachments=pieces_jointes if pieces_jointes else None,
+            est_recurrent = int(recurrence_info['est_recurrent']),
+            nb_similaires = recurrence_info['nb_similaires'],
+            groupe_id     = groupe_id
+        )
         print(f"\n" + "="*50)
         print(f"📩 OBJET           : {msg.subject}")
         print(f"👤 EXPÉDITEUR      : {msg.sender}")
@@ -82,7 +91,9 @@ def traiter_email_complet(msg, corps):
         print(f"📝 RÉSUMÉ          : {resultat_llm.get('resume')}")
         print(f"⚡ URGENCE LLM     : {resultat_llm.get('urgence')}")
         print(f"🏆 PRIORITÉ FINALE : {priorite_info.get('priorite')} (Score: {priorite_info.get('score')})")
-        print(f"🔁 RÉCURRENT       : {'Oui' if recurrence_info['est_recurrent'] else 'Non'} ({recurrence_info['nb_similaires']} similaire(s))")
+        print(f"🔁 RÉCURRENT       : {'Oui' if recurrence_info['est_recurrent'] else 'Non'} "
+            f"({recurrence_info['nb_similaires']} similaire(s))"
+            f"{f' — Groupe {groupe_id}' if groupe_id else ''}")
         return True
 
     except Exception as e:

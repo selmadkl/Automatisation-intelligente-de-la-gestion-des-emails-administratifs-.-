@@ -4,7 +4,7 @@ import { Mail, AlertTriangle, Clock, CheckCircle, TrendingUp, RefreshCw } from "
 import CategoriesChart from "../components/charts/CategoriesChart";
 import PrioriteChart from "../components/charts/PrioriteChart";
 import { fetchStats, fetchRecurrents } from "../services/api";
-
+import { useNavigate } from "react-router-dom";
 
 
 export default function DashboardPage() {
@@ -12,6 +12,8 @@ export default function DashboardPage() {
   const [recurrents, setRecurrents] = useState([]);
   const [groupeOuvert, setGroupeOuvert] = useState(null);
   const [emailsGroupe, setEmailsGroupe] = useState({});
+  const navigate = useNavigate();
+
 
   const toggleGroupe = async (groupe) => {
     if (groupeOuvert === groupe.id) {
@@ -164,16 +166,22 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-3 px-4 py-3 bg-gray-50 dark:bg-gray-800/40">
                     <RefreshCw size={13} className="text-amber-500 shrink-0" />
                     <p className="text-sm text-gray-700 dark:text-gray-200 flex-1 font-medium line-clamp-1">
-                       {groupe.tag}
+                       {groupe.sujet}
                     </p>
                     <span className="text-xs bg-amber-100 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold shrink-0">
                       ×{groupe.occurrences}
                     </span>
+                    <span className="text-xs text-gray-400 shrink-0">
+                        {groupe.derniere_date
+                          ? new Date(groupe.derniere_date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })
+                          : ""}
+                    </span>
+                    
                     <button
-                      onClick={() => setGroupeOuvert(groupeOuvert === i ? null : i)}
-                      className="text-xs text-indigo-500 hover:text-indigo-700 font-semibold shrink-0 ml-1"
-                    >
-                      {groupeOuvert === groupe.id ? "Masquer" : "Voir emails"}
+                        onClick={() => toggleGroupe(groupe)}
+                        className="text-xs text-indigo-500 hover:text-indigo-700 font-semibold shrink-0 ml-1"
+                      >
+                        {groupeOuvert === groupe.id ? "Masquer" : "Voir emails"}
                     </button>
                   </div>
 
@@ -199,12 +207,18 @@ export default function DashboardPage() {
                               {email.priorite_finale}
                             </span>
                             <span className="text-xs text-gray-400">
-                              {email.date_classification
-                                ? new Date(email.date_classification).toLocaleDateString("fr-FR", {
-                                    day: "2-digit", month: "short"
-                                  })
-                                : "—"}
+                                {email.date_classification
+                                  ? new Date(email.date_classification).toLocaleDateString("fr-FR", {
+                                      day: "2-digit", month: "short"
+                                    })
+                                  : "—"}
                             </span>
+                            <button
+                                onClick={() => navigate(`/emails?highlight=${email.message_id}`)}
+                                className="text-xs text-indigo-500 hover:text-indigo-700 font-semibold"
+                              >
+                                →
+                            </button>
                           </div>
                         </div>
                       ))}

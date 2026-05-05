@@ -1,26 +1,9 @@
-FROM ./qwen2.5-1.5b-instruct.Q4_K_M.gguf
+FROM .\mon_modele_email.gguf
+
 TEMPLATE """{{- if .Messages }}
 {{- if or .System .Tools }}<|im_start|>system
 {{- if .System }}
 {{ .System }}
-{{- end }}
-{{- if .Tools }}
-
-# Tools
-
-You may call one or more functions to assist with the user query.
-
-You are provided with function signatures within <tools></tools> XML tags:
-<tools>
-{{- range .Tools }}
-{"type": "function", "function": {{ .Function }}}
-{{- end }}
-</tools>
-
-For each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:
-<tool_call>
-{"name": <function-name>, "arguments": <args-json-object>}
-</tool_call>
 {{- end }}<|im_end|>
 {{ end }}
 {{- range $i, $_ := .Messages }}
@@ -28,17 +11,9 @@ For each function call, return a json object with function name and arguments wi
 {{- if eq .Role "user" }}<|im_start|>user
 {{ .Content }}<|im_end|>
 {{ else if eq .Role "assistant" }}<|im_start|>assistant
-{{ if .Content }}{{ .Content }}
-{{- else if .ToolCalls }}<tool_call>
-{{ range .ToolCalls }}{"name": "{{ .Function.Name }}", "arguments": {{ .Function.Arguments }}}
-{{ end }}</tool_call>
-{{- end }}{{ if not $last }}<|im_end|>
+{{ if .Content }}{{ .Content }}{{- end }}{{ if not $last }}<|im_end|>
 {{ end }}
-{{- else if eq .Role "tool" }}<|im_start|>user
-<tool_response>
-{{ .Content }}
-</tool_response><|im_end|>
-{{ end }}
+{{- end }}
 {{- if and (ne .Role "assistant") $last }}<|im_start|>assistant
 {{ end }}
 {{- end }}
@@ -49,8 +24,20 @@ For each function call, return a json object with function name and arguments wi
 {{ .Prompt }}<|im_end|>
 {{ end }}<|im_start|>assistant
 {{ end }}{{ .Response }}{{ if .Response }}<|im_end|>{{ end }}"""
+
 PARAMETER stop "<|im_end|>"
 PARAMETER stop "<|endoftext|>"
-PARAMETER temperature 1.5
-PARAMETER min_p 0.1
-SYSTEM """You are Qwen, created by Alibaba Cloud. You are a helpful assistant."""
+PARAMETER temperature 0.1
+PARAMETER num_ctx 2048
+
+SYSTEM """Tu es l'assistant administratif IA du département informatique de l'université (FGEI-UMMTO).
+Ta mission est de classifier les emails entrants. Raisonne étape par étape AVANT de donner ta réponse finale :
+ÉTAPE 1 - Identifie le sujet principal de l'email.
+ÉTAPE 2 - Détermine la catégorie parmi : Demande_Pedagogique | Demande_Administrative | Partenariat | Support_Technique
+ÉTAPE 3 - Détermine la sous-catégorie selon la catégorie :
+      - Demande_Administrative : Gestion_Personnel | Scolarite_Etudiant | Logistique_Administrative | Directives_Hierarchie
+      - Demande_Pedagogique   : Organisation_Enseignements | Suivi_Examens | Encadrement_FinDeCycle | Offres_Formation
+      - Partenariat ou Support_Technique : null
+ÉTAPE 4 - Évalue l'urgence selon le contexte : Haute | Moyenne | Basse.
+ÉTAPE 5 - Rédige un résumé.
+Après ton raisonnement, retourne UNIQUEMENT ce bloc JSON valide : "categorie": "...", "sous_categorie": "..." ou null, "resume": "...", "urgence": "..."."""

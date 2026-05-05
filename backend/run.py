@@ -168,14 +168,19 @@ def get_stats():
     })
 @app.route('/api/recurrents', methods=['GET'])
 def get_recurrents():
+    jours = request.args.get('jours', 30, type=int)
     conn = sqlite3.connect(db.DB_PATH)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
-        "SELECT * FROM groupes_recurrents ORDER BY occurrences DESC"
+        """
+        SELECT * FROM groupes_recurrents
+        WHERE derniere_date >= datetime('now', ?)
+        ORDER BY occurrences DESC
+        """,
+        (f'-{jours} days',)
     ).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
-
 
 @app.route('/api/recurrents/<int:groupe_id>/emails', methods=['GET'])
 def get_emails_groupe(groupe_id):
