@@ -14,7 +14,6 @@ def initialiser_bdd():
     conn   = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
-    # ── Table groupes_recurrents ────────────────────────────────────
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS groupes_recurrents (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -26,7 +25,6 @@ def initialiser_bdd():
         )
     ''')
 
-    # ── Table emails_processed ──────────────────────────────────────
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS emails_processed (
             message_id          TEXT PRIMARY KEY,
@@ -49,7 +47,6 @@ def initialiser_bdd():
         )
     ''')
 
-    # ── Table expediteurs ───────────────────────────────────────────
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS expediteurs (
             adresse_email TEXT PRIMARY KEY,
@@ -58,58 +55,11 @@ def initialiser_bdd():
         )
     ''')
 
-    # ── Migrations BDD existante ────────────────────────────────────
-    migrations = [
-        ("emails_processed", "groupe_id",  "INTEGER"),
-        ("emails_processed", "est_recurrent", "INTEGER DEFAULT 0"),
-        ("emails_processed", "nb_similaires", "INTEGER DEFAULT 0"),
-    ]
-    for table, col, definition in migrations:
-        try:
-            cursor.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
-        except:
-            pass
-
-    # Migration groupes_recurrents : remplacer tag par id_fondateur + sujet
-    # Migration groupes_recurrents : ajouter UNIQUE sur id_fondateur
-    cursor.execute("SELECT sql FROM sqlite_master WHERE name='groupes_recurrents'")
-    schema = cursor.fetchone()[0]
-
-    if 'UNIQUE' not in schema:
-        print("🔧 Migration : recréation groupes_recurrents avec UNIQUE...")
-        conn.executescript('''
-            BEGIN;
-
-            CREATE TABLE groupes_recurrents_new (
-                id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                id_fondateur  TEXT UNIQUE,
-                sujet         TEXT,
-                occurrences   INTEGER DEFAULT 1,
-                premiere_date TEXT,
-                derniere_date TEXT
-            );
-
-            INSERT OR IGNORE INTO groupes_recurrents_new
-                (id, id_fondateur, sujet, occurrences, premiere_date, derniere_date)
-            SELECT id, id_fondateur, sujet, occurrences, premiere_date, derniere_date
-            FROM groupes_recurrents;
-
-            DROP TABLE groupes_recurrents;
-
-            ALTER TABLE groupes_recurrents_new RENAME TO groupes_recurrents;
-
-            COMMIT; 
-    ''')
-        print("✅ Migration terminée.")
     conn.commit()
     conn.close()
 
 
 def upsert_groupe_recurrent(id_fondateur: str, sujet: str, date: str) -> int:
-    """
-    Crée ou incrémente le groupe dont le fondateur est id_fondateur.
-    Retourne l'id du groupe.
-    """
     conn   = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
@@ -171,10 +121,6 @@ def sauvegarder_final(msg_id, thread_id, sender, subject, corps,
 
 
 def charger_groupes(jours: int = 30) -> list:
-    """
-    Retourne les groupes récurrents actifs dans la fenêtre temporelle,
-    triés par occurrences DESC.
-    """
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     rows = conn.execute('''
@@ -189,7 +135,6 @@ def charger_groupes(jours: int = 30) -> list:
 
 
 def get_emails_groupe(groupe_id: int) -> list:
-    """Retourne les emails appartenant à un groupe."""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     rows = conn.execute('''

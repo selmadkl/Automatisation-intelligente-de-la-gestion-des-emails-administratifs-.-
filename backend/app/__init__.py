@@ -1,14 +1,14 @@
-import chromadb
-import os
-from dotenv import load_dotenv
+# reset_total.py
+import sqlite3
 
-load_dotenv()
+DB_PATH = "C:\\Users\\dehbi\\OneDrive\\Bureau\\PFE M2\\backend\\database\\emails_pfe.db"
 
-CHROMA_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), '..',
-    os.getenv("CHROMA_PATH", "database/chroma_db")
-)
-
-client = chromadb.PersistentClient(path=CHROMA_PATH)
-client.delete_collection("emails_embeddings")
-print("✅ Collection supprimée. Elle sera recrée avec dimension 768.")
+conn = sqlite3.connect(DB_PATH)
+conn.executescript('''
+    DELETE FROM emails_processed;
+    DELETE FROM groupes_recurrents;
+    DELETE FROM sqlite_sequence WHERE name='groupes_recurrents';
+''')
+conn.commit()
+conn.close()
+print("✅ BDD vidée.")

@@ -1,0 +1,5 @@
+ozuqeCYbMtLw0aF1m+Cpn5YE6CDpa2nbvEJ         2AvTdrXr+qhnnTN62fbYH2NHbuGzYDY7TAv5/JVkzqQ3twCyew/6GzzpHaseIxf2Dmld         c0mQ==;        dara=google.com"
+      },
+      {
+        "name": "ARC-Authentication-Results",
+        "value": "i=2; mx.google.com;       dkim=pass header.i=@gmail.com header.s=20251104 header.b=TVf5aQCz;       arc=pass (i=1);       spf=pass (google.com: domain of selmadekkal@g

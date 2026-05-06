@@ -166,7 +166,7 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-3 px-4 py-3 bg-gray-50 dark:bg-gray-800/40">
                     <RefreshCw size={13} className="text-amber-500 shrink-0" />
                     <p className="text-sm text-gray-700 dark:text-gray-200 flex-1 font-medium line-clamp-1">
-                       {groupe.sujet}
+                       {groupe.sujet || "—"}
                     </p>
                     <span className="text-xs bg-amber-100 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold shrink-0">
                       ×{groupe.occurrences}

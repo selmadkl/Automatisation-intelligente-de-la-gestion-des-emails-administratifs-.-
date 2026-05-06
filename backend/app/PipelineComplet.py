@@ -63,7 +63,7 @@ def traiter_email_complet(msg, corps):
         if recurrence_info['est_recurrent']:
             groupe_id = db.upsert_groupe_recurrent(
                 id_fondateur = recurrence_info['id_fondateur'],
-                sujet        = msg.subject or "",
+                sujet        = msg.subject or resultat_llm.get('resume', '(Sans objet)'),
                 date         = date_actuelle
             )
 
