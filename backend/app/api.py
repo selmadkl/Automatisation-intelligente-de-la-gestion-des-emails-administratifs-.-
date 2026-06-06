@@ -100,3 +100,26 @@ def get_expediteurs():
     rows = conn.execute("SELECT * FROM expediteurs").fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
+@api_bp.route('/emails/<string:message_id>/correction', methods=['PUT', 'OPTIONS'])
+def corriger_email(message_id):
+    if request.method == 'OPTIONS':
+        return jsonify({}), 200
+    data = request.get_json()
+    categorie      = data.get('categorie', '').strip()
+    sous_categorie = data.get('sous_categorie', '').strip()
+    urgence_llm    = data.get('urgence_llm', '').strip()
+    priorite       = data.get('priorite_finale', '').strip()
+
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute(
+        """UPDATE emails_processed
+           SET categorie = ?, sous_categorie = ?, urgence_llm = ?, priorite_finale = ?,
+               source_categorie = 'humain',
+               source_sous_categorie = 'humain',
+               source_priorite = 'humain'
+           WHERE message_id = ?""",
+        (categorie, sous_categorie, urgence_llm, priorite, message_id)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True})

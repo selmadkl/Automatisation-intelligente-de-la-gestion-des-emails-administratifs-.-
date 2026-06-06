@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
-import {
-  LayoutDashboard, Mail, Sun, Moon, LogOut, Menu, X,
-} from "lucide-react";
 
+import {
+  LayoutDashboard, Mail, Sun, Moon, LogOut, Menu, X, Users,
+} from "lucide-react";
 const menuItems = [
   { label: "Tableau de bord", icon: LayoutDashboard, path: "/dashboard" },
-  { label: "E-mails",         icon: Mail,            path: "/emails" },
+  { label: "E-mails",         icon: Mail,            path: "/emails"     },
+  { label: "Expéditeurs",     icon: Users,           path: "/expediteurs"},
 ];
 
 export default function Sidebar() {
@@ -15,6 +16,10 @@ export default function Sidebar() {
   const navigate  = useNavigate();
   const location  = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const handleLogout = () => {
+   localStorage.removeItem("user");
+   navigate("/login");
+  };
 
   const isActive = (path) => location.pathname === path;
 
@@ -109,7 +114,7 @@ export default function Sidebar() {
             </div>
             <div className="relative group">
               <button
-                onClick={() => navigate("/login")}
+                onClick={handleLogout}
                 className="w-full flex justify-center p-2.5 rounded-xl text-sm font-medium text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-all"
                 aria-label="Déconnexion"
               >
@@ -133,7 +138,7 @@ export default function Sidebar() {
               {dark ? "Mode clair" : "Mode sombre"}
             </button>
             <button
-              onClick={() => { navigate("/login"); onNav?.(); }}
+              onClick={() => { handleLogout(); onNav?.(); }}
               className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-all"
             >
               <LogOut size={16} />

@@ -19,22 +19,3 @@ Sujet: {sujet}
 Corps: {corps}
 ### Response:"""
 
-
-# ══════════════════════════════════════════════════════════════════
-# PROMPT 2 : Génération du Tag Sémantique (nouveau)
-# ══════════════════════════════════════════════════════════════════
-def prompt_tag_semantique(resume):
-    return f"""### Instruction:
-Tu es un système de normalisation sémantique.
-Génère UN SEUL tag au format strict : "OBJET: X | ETAT: Y"
-
-Exemples :
-- "Panne électrique au laboratoire" → OBJET: ELEC | ETAT: PANNE
-- "Absence d'un enseignant au cours" → OBJET: COURS | ETAT: ABSENCE  
-- "Demande de relevé de notes" → OBJET: NOTES | ETAT: DEMANDE
-- "Problème connexion internet salle" → OBJET: RESEAU | ETAT: PANNE
-- "Report d'examen de module X" → OBJET: EXAM | ETAT: REPORT
-
-### Input:
-Resume: {resume}
-### Response:"""

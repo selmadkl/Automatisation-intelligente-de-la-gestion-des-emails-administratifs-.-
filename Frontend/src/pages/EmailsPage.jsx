@@ -21,7 +21,8 @@ export default function EmailsPage() {
   const [filtreProfil, setFiltreProfil]   = useState("Tous");
   const [searchParams] = useSearchParams();
   const highlightId = searchParams.get('highlight');
-
+  const [sortCol, setSortCol]     = useState("date_classification");
+  const [sortDir, setSortDir]     = useState("desc");
   useEffect(() => {
     if (highlightId && emails.length > 0) {
       const email = emails.find(e => e.message_id === highlightId);
@@ -61,7 +62,11 @@ export default function EmailsPage() {
     }, 5000);
     return () => clearInterval(checkNew);
   }, [total]);
-
+  function handleDelete(message_id) {
+    setEmails(prev => prev.filter(e => e.message_id !== message_id));
+    setTotal(prev => prev - 1);
+    setSelectedEmail(null);
+  }
   function refresh() {
     setLoading(true);
     fetchEmails().then(data => {
@@ -69,7 +74,14 @@ export default function EmailsPage() {
       setLoading(false);
     });
   }
-
+  function handleSort(col) {
+  if (sortCol === col) {
+    setSortDir(d => d === "asc" ? "desc" : "asc");
+  } else {
+    setSortCol(col);
+    setSortDir("asc");
+  }
+}
   function handleTraiter(id) {
     setTraites(prev => {
       const updated = [...prev, id];
@@ -86,14 +98,46 @@ export default function EmailsPage() {
       return updated;
     });
   }
-
-  const filtered = emails.filter((email) => {
+  function handleCorrection(message_id, nouvellesPriorities) {
+  const avecSources = {
+    ...nouvellesPriorities,
+    source_categorie:      'humain',
+    source_sous_categorie: 'humain',
+    source_priorite:       'humain',
+  };
+  setEmails(prev => prev.map(e =>
+    e.message_id === message_id
+      ? { ...e, ...avecSources }
+      : e
+  ));
+  if (selectedEmail?.message_id === message_id) {
+    setSelectedEmail(prev => ({ ...prev, ...avecSources }));
+  }
+}
+  const filtered = emails
+  .filter((email) => {
     const matchSearch    = (email.sujet || "").toLowerCase().includes(search.toLowerCase()) ||
                            (email.expediteur || "").toLowerCase().includes(search.toLowerCase());
     const matchPriorite  = filtre === "Tous" || email.priorite_finale === filtre;
     const matchCategorie = filtreCategorie === "Toutes" || email.categorie === filtreCategorie;
     const matchProfil    = filtreProfil === "Tous" || email.profil === filtreProfil;
     return matchSearch && matchPriorite && matchCategorie && matchProfil;
+  })
+  .sort((a, b) => {
+    const ordre = { Haute: 3, Moyenne: 2, Basse: 1 };
+    if (sortCol === "priorite_finale") {
+      const diff = (ordre[a.priorite_finale] || 0) - (ordre[b.priorite_finale] || 0);
+      return sortDir === "asc" ? diff : -diff;
+    }
+    if (sortCol === "date_classification") {
+      const diff = new Date(a.date_classification) - new Date(b.date_classification);
+      return sortDir === "asc" ? diff : -diff;
+    }
+    if (sortCol === "expediteur") {
+      const diff = (a.expediteur || "").localeCompare(b.expediteur || "");
+      return sortDir === "asc" ? diff : -diff;
+    }
+    return 0;
   });
 
   const selectStyle = "shrink-0 px-3 py-2 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition";
@@ -165,6 +209,9 @@ export default function EmailsPage() {
             emails={filtered}
             onSelect={setSelectedEmail}
             traites={traites}
+            sortCol={sortCol}
+            sortDir={sortDir}
+            onSort={handleSort}
           />
         </div>
 
@@ -178,6 +225,8 @@ export default function EmailsPage() {
           onTraiter={handleTraiter}
           repondus={repondus}
           onRepondu={handleRepondu}
+          onCorrection={handleCorrection}
+          onDelete={handleDelete}
         />
       )}
     </div>

@@ -2,8 +2,6 @@ import sqlite3
 import re
 
 DB_PATH = "./database/emails_pfe.db"
-DOMAINE_INSTITUTIONNEL = "fgei.ummto.dz"
-
 def extraire_email_pur(raw_sender):
     match = re.search(r'<(.*)>', raw_sender)
     if match:
@@ -28,9 +26,11 @@ def detecter_profil_expediteur(email_raw: str) -> dict:
         print(f"⚠️ Erreur profil : {e}")
         return {"profil": "Externe", "nom": "Inconnu"}
 
+DOMAINE_INSTITUTIONNEL = ("fgei.ummto.dz", "ummto.dz")
+
 def verifier_conformite(email_raw: str) -> dict:
     email_expediteur = extraire_email_pur(email_raw)
     domaine = email_expediteur.split("@")[-1]
-    if domaine != DOMAINE_INSTITUTIONNEL:
+    if domaine not in DOMAINE_INSTITUTIONNEL:
         return {"conforme": False, "conformite": "Identité non certifiée"}
     return {"conforme": True, "conformite": "Certifié "}

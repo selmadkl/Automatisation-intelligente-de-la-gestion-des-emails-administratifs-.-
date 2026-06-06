@@ -43,7 +43,10 @@ def initialiser_bdd():
             est_recurrent       INTEGER DEFAULT 0,
             nb_similaires       INTEGER DEFAULT 0,
             groupe_id           INTEGER REFERENCES groupes_recurrents(id),
-            date_classification TEXT DEFAULT (datetime('now'))
+            date_classification TEXT DEFAULT (datetime('now')),
+            source_categorie     TEXT DEFAULT 'IA',
+            source_sous_categorie TEXT DEFAULT 'IA',
+            source_priorite      TEXT DEFAULT 'IA'
         )
     ''')
 
@@ -57,7 +60,7 @@ def initialiser_bdd():
 
     conn.commit()
     conn.close()
-
+    
 
 def upsert_groupe_recurrent(id_fondateur: str, sujet: str, date: str) -> int:
     conn   = sqlite3.connect(DB_PATH)
@@ -81,7 +84,7 @@ def upsert_groupe_recurrent(id_fondateur: str, sujet: str, date: str) -> int:
     conn.close()
     return groupe_id
 
-
+#a supprimer en bas 
 def mail_deja_traite(message_id: str) -> bool:
     conn   = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -94,7 +97,7 @@ def mail_deja_traite(message_id: str) -> bool:
     return existe
 
 
-def sauvegarder_final(msg_id, thread_id, sender, subject, corps,
+def sauvegarder_final(msg_id, thread_id, sender, subject,
                       profil_info, res_llm, priorite_info,
                       attachments=None, est_recurrent=0,
                       nb_similaires=0, groupe_id=None):

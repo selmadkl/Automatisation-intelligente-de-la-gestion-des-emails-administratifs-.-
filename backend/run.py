@@ -1,3 +1,4 @@
+from flask import send_from_directory
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app'))
 from flask import Flask, jsonify, request, send_file
@@ -15,7 +16,14 @@ from email import encoders
 from dotenv import load_dotenv
 load_dotenv()
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="../dashboard/build", static_url_path="/")
+
+@app.route("/", defaults={"path": ""})
+@app.route("/<path:path>")
+def serve_react(path):
+    if path and os.path.exists(os.path.join(app.static_folder, path)):
+        return send_from_directory(app.static_folder, path)
+    return send_from_directory(app.static_folder, "index.html")
 CORS(app)
 db.initialiser_bdd()
 
@@ -144,6 +152,37 @@ def get_email(message_id):
     if not row:
         return jsonify({'error': 'Email non trouve'}), 404
     return jsonify(dict(row))
+@app.route('/api/emails/<string:message_id>/correction', methods=['PUT'])
+def corriger_email(message_id):
+    data = request.get_json()
+    categorie      = data.get('categorie', '').strip()
+    sous_categorie = data.get('sous_categorie', '').strip()
+    priorite       = data.get('priorite_finale', '').strip()
+
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute(
+        """UPDATE emails_processed
+           SET categorie = ?, sous_categorie = ?, priorite_finale = ?,
+               source_categorie = 'humain',
+               source_sous_categorie = 'humain',
+               source_priorite = 'humain'
+           WHERE message_id = ?""",
+        (categorie, sous_categorie, priorite, message_id)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True})
+
+@app.route('/api/emails/<message_id>', methods=['DELETE'])
+def supprimer_email(message_id):
+    try:
+        conn = sqlite3.connect(db.DB_PATH)
+        conn.execute("DELETE FROM emails_processed WHERE message_id = ?", (message_id,))
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/stats', methods=['GET'])
 def get_stats():
@@ -209,11 +248,63 @@ def get_expediteurs():
     return jsonify([dict(r) for r in rows])
 @app.route('/api/ping', methods=['GET'])
 def ping():
-    conn = sqlite3.connect(db.DB_PATH)
-    total = conn.execute("SELECT COUNT(*) FROM emails_processed").fetchone()[0]
-    conn.close()
-    return jsonify({"total": total})
+    try:
+        conn = sqlite3.connect(db.DB_PATH)
+        total = conn.execute("SELECT COUNT(*) FROM emails_processed").fetchone()[0]
+        conn.close()
+        # Vérifier si Ollama répond
+        import urllib.request
+        urllib.request.urlopen("http://localhost:11434", timeout=2)
+        ollama_ok = True
+    except:
+        ollama_ok = False
+    return jsonify({
+        "total": total if 'total' in dir() else 0,
+        "pipeline_actif": False,
+        "ollama_ok": ollama_ok
+    })
 
+@app.route('/api/expediteurs', methods=['POST'])
+def add_expediteur():
+    data = request.get_json()
+    adresse = data.get('adresse_email', '').strip()
+    profil  = data.get('profil', 'Externe').strip()
+    nom     = data.get('nom', '').strip()
+    if not adresse:
+        return jsonify({'error': 'Adresse email requise'}), 400
+    try:
+        conn = sqlite3.connect(db.DB_PATH)
+        conn.execute(
+            "INSERT INTO expediteurs (adresse_email, profil, nom) VALUES (?, ?, ?)",
+            (adresse, profil, nom)
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({'success': True})
+    except sqlite3.IntegrityError:
+        return jsonify({'error': 'Cet email existe déjà'}), 409
+
+@app.route('/api/expediteurs/<string:adresse>', methods=['PUT'])
+def update_expediteur(adresse):
+    data   = request.get_json()
+    profil = data.get('profil', '').strip()
+    nom    = data.get('nom', '').strip()
+    conn   = sqlite3.connect(db.DB_PATH)
+    conn.execute(
+        "UPDATE expediteurs SET profil = ?, nom = ? WHERE adresse_email = ?",
+        (profil, nom, adresse)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True})
+
+@app.route('/api/expediteurs/<string:adresse>', methods=['DELETE'])
+def delete_expediteur(adresse):
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute("DELETE FROM expediteurs WHERE adresse_email = ?", (adresse,))
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True})
 
 @app.route('/api/thread/<thread_id>', methods=['GET'])
 def get_thread(thread_id):
@@ -278,5 +369,16 @@ def get_thread(thread_id):
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+# Dans app.py
+@app.route('/api/login', methods=['POST'])
+def login():
+    data  = request.get_json()
+    email = data.get('email', '').strip()
+    pwd   = data.get('password', '')
+
+    if email == os.getenv("DASHBOARD_EMAIL") and pwd == os.getenv("DASHBOARD_PASSWORD"):
+        return jsonify({'success': True, 'user': {'email': email, 'nom': 'Chef de Département'}})
+    return jsonify({'success': False, 'message': 'Email ou mot de passe incorrect.'}), 401
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
+    

@@ -3,11 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { Sun, Moon, Mail, Lock, LogIn } from "lucide-react";
 
-const MOCK_USER = {
-  email: "chef.departement@fgei.ummto.dz",
-  password: "admin123",
-};
-
 export default function LoginPage() {
   const { dark, setDark } = useTheme();
   const navigate = useNavigate();
@@ -16,24 +11,33 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
     setError("");
     setLoading(true);
-    setTimeout(() => {
-      if (email.trim() === MOCK_USER.email && password === MOCK_USER.password) {
+    try {
+      const res = await fetch("http://127.0.0.1:5000/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password })
+      });
+      const data = await res.json();
+      if (data.success) {
+        localStorage.setItem("user", JSON.stringify(data.user));
         navigate("/dashboard");
       } else {
-        setError("Email ou mot de passe incorrect.");
-        setLoading(false);
+        setError(data.message || "Email ou mot de passe incorrect.");
       }
-    }, 800);
+    } catch {
+      setError("Impossible de contacter le serveur.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-100 dark:bg-gray-950 transition-colors duration-300">
 
-      {/* Toggle */}
       <div className="flex justify-end p-4">
         <button
           onClick={() => setDark(!dark)}
@@ -43,11 +47,9 @@ export default function LoginPage() {
         </button>
       </div>
 
-      {/* Centre */}
       <div className="flex flex-1 items-center justify-center px-4">
         <div className="w-full max-w-sm">
 
-          {/* Header */}
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-indigo-600 shadow-lg mb-4">
               <Mail size={22} className="text-white" />
@@ -60,7 +62,6 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Card */}
           <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-800 p-7">
             <form onSubmit={handleLogin} className="space-y-4">
 
@@ -74,7 +75,7 @@ export default function LoginPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="votre@fgei.ummto.dz"
+                    placeholder="votre@gmail.com"
                     required
                     className="w-full pl-8 pr-3 py-2.5 text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
                   />
@@ -118,7 +119,6 @@ export default function LoginPage() {
               </button>
             </form>
           </div>
-
         </div>
       </div>
     </div>

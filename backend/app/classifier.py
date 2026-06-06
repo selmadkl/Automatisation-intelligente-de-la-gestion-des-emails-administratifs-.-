@@ -1,6 +1,6 @@
 import requests
 import json
-from prompts import prompt_classification, prompt_tag_semantique
+from prompts import prompt_classification
 from dotenv import load_dotenv
 import os
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.env'))
@@ -20,25 +20,6 @@ def appel_llm(prompt):
     return response.json()
 
 
-def generer_tag(resume):
-    payload = {
-        "model"  : MODEL,
-        "prompt" : prompt_tag_semantique(resume),
-        "stream" : False
-        # ← pas de format json ici car on veut du texte brut
-    }
-    try:
-        response = requests.post(OLLAMA_URL, json=payload, timeout=60)
-        tag = response.json().get("response", "").strip()
-        # Nettoyage : garder uniquement la première ligne
-        tag = tag.split("\n")[0].strip()
-        print(f"🏷️  TAG SÉMANTIQUE : {tag}")
-        return tag
-    except Exception as e:
-        print(f"⚠️ Erreur tag : {e}")
-        return "OBJET: INCONNU | ETAT: INCONNU"
-
-
 def classifier_email(sujet, corps_nettoye):
     try:
         # ── Appel 1 : Classification complète ──
@@ -53,8 +34,6 @@ def classifier_email(sujet, corps_nettoye):
             "urgence"       : prediction.get('urgence')        or prediction.get("niveau d'urgence") or "Moyenne"
         }
 
-        # ── Appel 2 : Tag sémantique pour ChromaDB ──
-        final_res["tag"] = generer_tag(final_res["resume"])
 
         return final_res
 
@@ -65,5 +44,4 @@ def classifier_email(sujet, corps_nettoye):
             "sous_categorie": "Erreur",
             "resume"        : "Erreur technique",
             "urgence"       : "Moyenne",
-            "tag"           : "OBJET: ERREUR | ETAT: ERREUR"
         }

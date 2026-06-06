@@ -6,14 +6,28 @@ import PrioriteChart from "../components/charts/PrioriteChart";
 import { fetchStats, fetchRecurrents } from "../services/api";
 import { useNavigate } from "react-router-dom";
 
-
 export default function DashboardPage() {
   const [stats, setStats] = useState(null);
   const [recurrents, setRecurrents] = useState([]);
   const [groupeOuvert, setGroupeOuvert] = useState(null);
   const [emailsGroupe, setEmailsGroupe] = useState({});
+  const [systemStatus, setSystemStatus] = useState("loading");
   const navigate = useNavigate();
 
+  // Vérification statut système
+  useEffect(() => {
+    const checkStatus = () => {
+      fetch("http://127.0.0.1:5000/api/ping")
+        .then(r => r.json())
+        .then(data => {
+          if (data.total !== undefined) setSystemStatus("ok");
+        })
+        .catch(() => setSystemStatus("down"));
+    };
+    checkStatus();
+    const interval = setInterval(checkStatus, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   const toggleGroupe = async (groupe) => {
     if (groupeOuvert === groupe.id) {
@@ -27,6 +41,7 @@ export default function DashboardPage() {
       setEmailsGroupe(prev => ({ ...prev, [groupe.id]: data }));
     }
   };
+
   useEffect(() => {
     const load = () => {
       fetchStats().then(data => { if (data) setStats(data); });
@@ -45,7 +60,6 @@ export default function DashboardPage() {
       label: "Total E-mails",
       value: stats.total,
       icon: Mail,
-      gradient: "from-indigo-500 to-violet-500",
       bg: "bg-indigo-50 dark:bg-indigo-900/20",
       color: "text-indigo-600 dark:text-indigo-400",
       shadow: "shadow-indigo-100 dark:shadow-indigo-900/20",
@@ -54,7 +68,6 @@ export default function DashboardPage() {
       label: "Haute Priorité",
       value: getCount(stats.par_priorite, "priorite_finale", "Haute"),
       icon: AlertTriangle,
-      gradient: "from-red-500 to-rose-500",
       bg: "bg-red-50 dark:bg-red-900/20",
       color: "text-red-500 dark:text-red-400",
       shadow: "shadow-red-100 dark:shadow-red-900/20",
@@ -63,7 +76,6 @@ export default function DashboardPage() {
       label: "Moyenne Priorité",
       value: getCount(stats.par_priorite, "priorite_finale", "Moyenne"),
       icon: Clock,
-      gradient: "from-amber-500 to-orange-500",
       bg: "bg-amber-50 dark:bg-amber-900/20",
       color: "text-amber-500 dark:text-amber-400",
       shadow: "shadow-amber-100 dark:shadow-amber-900/20",
@@ -72,7 +84,6 @@ export default function DashboardPage() {
       label: "Basse Priorité",
       value: getCount(stats.par_priorite, "priorite_finale", "Basse"),
       icon: CheckCircle,
-      gradient: "from-emerald-500 to-teal-500",
       bg: "bg-emerald-50 dark:bg-emerald-900/20",
       color: "text-emerald-500 dark:text-emerald-400",
       shadow: "shadow-emerald-100 dark:shadow-emerald-900/20",
@@ -84,6 +95,14 @@ export default function DashboardPage() {
       <Sidebar />
       <main className="ml-0 md:ml-16 lg:ml-56 mb-16 md:mb-0 flex-1 p-4 md:p-6 lg:p-8">
 
+        {/* Banner système indisponible */}
+        {systemStatus === "down" && (
+          <div className="mb-4 flex items-center gap-3 px-4 py-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-xl text-sm text-red-600 dark:text-red-400 font-semibold">
+            <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+            Système indisponible — vérifiez que Flask et Ollama sont bien lancés.
+          </div>
+        )}
+
         {/* Header */}
         <div className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -94,10 +113,26 @@ export default function DashboardPage() {
               Vue d'ensemble des e-mails du département FGEI
             </p>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-full self-start sm:self-auto">
-            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Système actif</span>
-          </div>
+
+          {/* Badge statut dynamique */}
+          {systemStatus === "ok" && (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-full self-start sm:self-auto">
+              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Système actif</span>
+            </div>
+          )}
+          {systemStatus === "down" && (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-red-50 dark:bg-red-900/20 rounded-full self-start sm:self-auto">
+              <div className="w-2 h-2 rounded-full bg-red-500" />
+              <span className="text-xs font-semibold text-red-500">Système indisponible</span>
+            </div>
+          )}
+          {systemStatus === "loading" && (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-800 rounded-full self-start sm:self-auto">
+              <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" />
+              <span className="text-xs font-semibold text-gray-400">Vérification...</span>
+            </div>
+          )}
         </div>
 
         {/* Cartes stats */}
@@ -145,53 +180,64 @@ export default function DashboardPage() {
             </div>
           </div>
         )}
+
         {/* Récurrence */}
         {recurrents.length > 0 && (
           <div className="mt-3 md:mt-5 bg-white dark:bg-gray-900 rounded-2xl p-4 md:p-6 border border-gray-100 dark:border-gray-800 shadow-sm">
             <div className="flex items-center gap-2 mb-4 md:mb-5">
               <div className="w-1 h-4 rounded-full bg-amber-500" />
               <h2 className="text-sm font-bold text-gray-700 dark:text-gray-200">
-                Emails récurrents détectés
+                Sujets récurrents
               </h2>
               <span className="ml-auto text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-semibold">
                 {recurrents.length} groupe{recurrents.length > 1 ? "s" : ""}
               </span>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               {recurrents.map((groupe, i) => (
-                <div key={i} className="border border-gray-100 dark:border-gray-800 rounded-xl overflow-hidden">
-                  
-                  {/* Ligne groupe */}
-                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-50 dark:bg-gray-800/40">
-                    <RefreshCw size={13} className="text-amber-500 shrink-0" />
-                    <p className="text-sm text-gray-700 dark:text-gray-200 flex-1 font-medium line-clamp-1">
-                       {groupe.sujet || "—"}
+                <div key={i} className="rounded-xl overflow-hidden border border-gray-100 dark:border-gray-800">
+                  <button
+                    onClick={() => toggleGroupe(groupe)}
+                    className="w-full flex items-center gap-3 px-4 py-3 bg-gray-50 dark:bg-gray-800/40 hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-colors duration-150 text-left"
+                  >
+                    <div className="shrink-0 w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+                      <RefreshCw size={13} className={`text-amber-500 transition-transform duration-300 ${groupeOuvert === groupe.id ? "rotate-180" : ""}`} />
+                    </div>
+                    <p className="flex-1 text-sm font-semibold text-gray-700 dark:text-gray-200 truncate">
+                      {groupe.sujet || "—"}
                     </p>
-                    <span className="text-xs bg-amber-100 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold shrink-0">
+                    <span className="shrink-0 text-xs font-bold bg-amber-500 text-white px-2.5 py-1 rounded-full">
                       ×{groupe.occurrences}
                     </span>
-                    <span className="text-xs text-gray-400 shrink-0">
-                        {groupe.derniere_date
-                          ? new Date(groupe.derniere_date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })
-                          : ""}
+                    <span className="shrink-0 text-xs text-gray-400 hidden sm:block">
+                      {groupe.derniere_date
+                        ? new Date(groupe.derniere_date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })
+                        : ""}
                     </span>
-                    
-                    <button
-                        onClick={() => toggleGroupe(groupe)}
-                        className="text-xs text-indigo-500 hover:text-indigo-700 font-semibold shrink-0 ml-1"
-                      >
-                        {groupeOuvert === groupe.id ? "Masquer" : "Voir emails"}
-                    </button>
-                  </div>
+                    <span className={`shrink-0 text-gray-400 transition-transform duration-200 ${groupeOuvert === groupe.id ? "rotate-180" : ""}`}>
+                      ▾
+                    </span>
+                  </button>
 
-                  {/* Emails du groupe */}
                   {groupeOuvert === groupe.id && (
-                    <div className="divide-y divide-gray-50 dark:divide-gray-800">
+                    <div className="divide-y divide-gray-50 dark:divide-gray-800/60">
+                      {(emailsGroupe[groupe.id] || []).length === 0 && (
+                        <p className="text-xs text-gray-400 text-center py-4">Aucun email trouvé</p>
+                      )}
                       {(emailsGroupe[groupe.id] || []).map((email, j) => (
-                        <div key={j} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
+                        <div
+                          key={j}
+                          onClick={() => navigate(`/emails?highlight=${email.message_id}`)}
+                          className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-indigo-50 dark:hover:bg-indigo-900/10 transition-colors duration-150 group"
+                        >
+                          <div className="shrink-0 w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
+                            <span className="text-xs font-bold text-indigo-500">
+                              {(email.expediteur || "?")[0].toUpperCase()}
+                            </span>
+                          </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-gray-700 dark:text-gray-200 truncate">
+                            <p className="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                               {email.sujet || "Sans objet"}
                             </p>
                             <p className="text-xs text-gray-400 truncate">{email.expediteur}</p>
@@ -206,19 +252,11 @@ export default function DashboardPage() {
                               }`}>
                               {email.priorite_finale}
                             </span>
-                            <span className="text-xs text-gray-400">
-                                {email.date_classification
-                                  ? new Date(email.date_classification).toLocaleDateString("fr-FR", {
-                                      day: "2-digit", month: "short"
-                                    })
-                                  : "—"}
+                            <span className="text-xs text-gray-400 hidden sm:block">
+                              {email.date_classification
+                                ? new Date(email.date_classification).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })
+                                : "—"}
                             </span>
-                            <button
-                                onClick={() => navigate(`/emails?highlight=${email.message_id}`)}
-                                className="text-xs text-indigo-500 hover:text-indigo-700 font-semibold"
-                              >
-                                →
-                            </button>
                           </div>
                         </div>
                       ))}
@@ -232,5 +270,4 @@ export default function DashboardPage() {
       </main>
     </div>
   );
-  
 }

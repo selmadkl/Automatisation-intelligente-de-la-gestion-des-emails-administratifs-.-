@@ -1,4 +1,4 @@
-import { CheckCircle } from "lucide-react";
+import { CheckCircle, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 
 function formatDate(dateStr) {
   if (!dateStr) return "—";
@@ -20,7 +20,14 @@ const prioriteDot = {
   Basse:   "bg-emerald-500",
 };
 
-export default function EmailsTable({ emails = [], onSelect, traites = [] }) {
+function SortIcon({ col, sortCol, sortDir }) {
+  if (sortCol !== col) return <ChevronsUpDown size={12} className="text-gray-300 dark:text-gray-600 ml-1 inline" />;
+  return sortDir === "asc"
+    ? <ChevronUp size={12} className="text-indigo-500 ml-1 inline" />
+    : <ChevronDown size={12} className="text-indigo-500 ml-1 inline" />;
+}
+
+export default function EmailsTable({ emails = [], onSelect, traites = [], sortCol, sortDir, onSort }) {
   return (
     <>
       {/* ── MOBILE : cartes ── */}
@@ -72,13 +79,34 @@ export default function EmailsTable({ emails = [], onSelect, traites = [] }) {
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10">
             <tr className="bg-gray-50 dark:bg-gray-800/50 text-xs text-gray-400 uppercase tracking-wide">
-              <th className="px-5 py-3 text-left">Priorité</th>
-              <th className="px-5 py-3 text-left">Expéditeur</th>
-              <th className="px-5 py-3 text-left">Sujet</th>
-              <th className="px-5 py-3 text-left hidden lg:table-cell">Catégorie</th>
-              <th className="px-5 py-3 text-left hidden lg:table-cell">Profil</th>
-              <th className="px-5 py-3 text-left">Date</th>
-              <th className="px-5 py-3 text-left">Statut</th>
+              <th className="px-5 py-3 text-left">
+                <button
+                  onClick={() => onSort?.("priorite_finale")}
+                  className="flex items-center hover:text-indigo-600 transition-colors font-semibold"
+                >
+                  Priorité <SortIcon col="priorite_finale" sortCol={sortCol} sortDir={sortDir} />
+                </button>
+              </th>
+              <th className="px-5 py-3 text-left">
+                <button
+                  onClick={() => onSort?.("expediteur")}
+                  className="flex items-center hover:text-indigo-600 transition-colors font-semibold"
+                >
+                  Expéditeur <SortIcon col="expediteur" sortCol={sortCol} sortDir={sortDir} />
+                </button>
+              </th>
+              <th className="px-5 py-3 text-left font-semibold">Sujet</th>
+              <th className="px-5 py-3 text-left hidden lg:table-cell font-semibold">Catégorie</th>
+              <th className="px-5 py-3 text-left hidden lg:table-cell font-semibold">Profil</th>
+              <th className="px-5 py-3 text-left">
+                <button
+                  onClick={() => onSort?.("date_classification")}
+                  className="flex items-center hover:text-indigo-600 transition-colors font-semibold"
+                >
+                  Date <SortIcon col="date_classification" sortCol={sortCol} sortDir={sortDir} />
+                </button>
+              </th>
+              <th className="px-5 py-3 text-left font-semibold">Statut</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50 dark:divide-gray-800">

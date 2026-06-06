@@ -30,8 +30,10 @@ def traiter_email_complet(msg, corps):
     
     try:
         corps_nettoye = cleaner.nettoyer_texte(corps)
+        corps_nettoye = cleaner.extraire_corps_email(corps_nettoye)
+        corps_nettoye = cleaner.extraire_message_recent(corps_nettoye)
         corps_nettoye = cleaner.extraire_contenu_pertinent(msg.subject or "", corps_nettoye)
-        
+   
         profil_info     = profil.detecter_profil_expediteur(msg.sender)
         conformite_info = profil.verifier_conformite(msg.sender)
         profil_info['conformite'] = conformite_info['conformite']
@@ -72,7 +74,6 @@ def traiter_email_complet(msg, corps):
             msg.thread_id,
             msg.sender,
             msg.subject,
-            corps_nettoye,
             profil_info,
             resultat_llm,
             priorite_info,

@@ -75,9 +75,9 @@ def calculer_priorite(urgence_llm: str, categorie: str,
 
     # --- ÉTAPE 3 : CLASSIFICATION PAR SEUILLS ---
     # Seuils basés sur la distribution théorique des poids
-    if score_final >= 0.3298:
+    if score_final >= 0.3379:
         priorite = "Haute"
-    elif score_final >= 0.1851:
+    elif score_final >= 0.1934:
         priorite = "Moyenne"
     else:
         priorite = "Basse"

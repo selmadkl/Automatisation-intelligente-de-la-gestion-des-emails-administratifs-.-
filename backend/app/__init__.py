@@ -1,14 +1,11 @@
-# reset_total.py
-import sqlite3
-
-DB_PATH = "C:\\Users\\dehbi\\OneDrive\\Bureau\\PFE M2\\backend\\database\\emails_pfe.db"
-
-conn = sqlite3.connect(DB_PATH)
-conn.executescript('''
-    DELETE FROM emails_processed;
-    DELETE FROM groupes_recurrents;
-    DELETE FROM sqlite_sequence WHERE name='groupes_recurrents';
-''')
-conn.commit()
-conn.close()
-print("✅ BDD vidée.")
+migrations = [
+    "ALTER TABLE emails_processed ADD COLUMN source_categorie TEXT DEFAULT 'ia'",
+    "ALTER TABLE emails_processed ADD COLUMN source_sous_categorie TEXT DEFAULT 'ia'",
+    "ALTER TABLE emails_processed ADD COLUMN source_urgence TEXT DEFAULT 'ia'",
+]
+for sql in migrations:
+    try:
+        conn.execute(sql)
+        conn.commit()
+    except Exception:
+        pass  # colonne déjà existante

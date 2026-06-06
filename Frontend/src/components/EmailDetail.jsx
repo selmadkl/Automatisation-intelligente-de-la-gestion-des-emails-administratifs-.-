@@ -1,4 +1,5 @@
-import { X, Mail, Brain, CheckCircle, Paperclip, Reply, Download, Eye, ChevronDown, ChevronUp, Send, Trash2 } from "lucide-react";
+import { X, Mail, Brain, CheckCircle, Paperclip, Reply, Download, Eye, ChevronDown, ChevronUp, Send, Trash2, Edit2 } from "lucide-react";
+import { corrigerEmail, supprimerEmail } from "../services/api";
 import { useState, useEffect, useRef } from "react";
 
 function formatDate(dateStr) {
@@ -27,6 +28,16 @@ const prioriteStyle = {
   Moyenne: "bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400",
   Basse:   "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400",
 };
+const CATEGORIES = ["Support_Technique", "Demande_Administrative", "Demande_Pédagogique", "Partenariat"];
+const SOUS_CATEGORIES = {
+  Demande_Administrative: ["Gestion_Personnel", "Scolarité_Etudiant", "Logistique_Administrative", "Directives_Hiérarchie"],
+  Demande_Pédagogique:   ["Organisation_Enseignements", "Suivi_Examens", "Encadrement_FinDeCycle", "Offres_Formation"],
+  Support_Technique:     ["Support_Technique"],
+  Partenariat:           ["Partenariat"],
+};
+const URGENCES  = ["Haute", "Moyenne", "Basse"];
+const PRIORITES = ["Haute", "Moyenne", "Basse"];
+
 const prioriteDot = {
   Haute: "bg-red-500", Moyenne: "bg-amber-500", Basse: "bg-emerald-500",
 };
@@ -38,6 +49,17 @@ const conformiteStyle = {
 };
 
 const s = (val, fallback = "—") => (val || fallback).toString().replace(/_/g, " ");
+
+const SourceBadge = ({ source }) =>
+  source === 'humain' ? (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 ml-2">
+       Humain
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 ml-2">
+       IA
+    </span>
+  );
 
 function InfoRow({ label, value }) {
   return (
@@ -218,16 +240,33 @@ function ReplyBox({ email, onRepondu, onClose }) {
   );
 }
 
-export default function EmailDetail({ email, onClose, traites, onTraiter, repondus, onRepondu }) {
-  const [confirm, setConfirm]           = useState(false);
-  const [replyOpen, setReplyOpen]       = useState(false);
-  const [thread, setThread]             = useState([]);
-  const [threadLoading, setThreadLoading] = useState(false);
-  const [visible, setVisible]           = useState(false);
+export default function EmailDetail({ email, onClose, traites, onTraiter, repondus, onRepondu, onCorrection, onDelete }) {
+  const [confirm, setConfirm]               = useState(false);
+  const [replyOpen, setReplyOpen]           = useState(false);
+  const [thread, setThread]                 = useState([]);
+  const [threadLoading, setThreadLoading]   = useState(false);
+  const [visible, setVisible]               = useState(false);
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionData, setCorrectionData] = useState({});
+  const [correctionSucces, setCorrectionSucces] = useState(false);
+  const [correctionLoading, setCorrectionLoading] = useState(false);
+  const [deleteConfirm, setDeleteConfirm]   = useState(false);
+  const [deleting, setDeleting]             = useState(false);
+
+  const [sources, setSources] = useState({
+    categorie:      email?.source_categorie      || 'ia',
+    sous_categorie: email?.source_sous_categorie || 'ia',
+    priorite:       email?.source_priorite       || 'ia',
+  });
 
   useEffect(() => {
     if (email) {
       setTimeout(() => setVisible(true), 10);
+      setSources({
+        categorie:      email.source_categorie      || 'IA',
+        sous_categorie: email.source_sous_categorie || 'IA',
+        priorite:       email.source_priorite       || 'IA',
+      });
       if (email.thread_id) {
         setThreadLoading(true);
         fetch(`http://127.0.0.1:5000/api/thread/${email.thread_id}`)
@@ -242,13 +281,23 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
 
   if (!email) return null;
 
-  const priorite  = email.priorite_finale || "Basse";
+  const priorite   = email.priorite_finale || "Basse";
   const conformite = email.conformite || "Non conforme";
-  const traite    = traites.includes(email.message_id);
-  const repondu   = (repondus || []).includes(email.message_id);
+  const traite     = traites.includes(email.message_id);
+  const repondu    = (repondus || []).includes(email.message_id);
 
   function handleTraiter() { setConfirm(false); onTraiter(email.message_id); }
   function handleClose() { setVisible(false); setTimeout(onClose, 300); }
+
+  async function handleDelete() {
+    setDeleting(true);
+    const res = await supprimerEmail(email.message_id);
+    setDeleting(false);
+    if (res?.success) {
+      onDelete(email.message_id);
+      handleClose();
+    }
+  }
 
   return (
     <>
@@ -258,7 +307,7 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
         onClick={handleClose}
       />
 
-      {/* Panel — plein écran sur mobile, large panel sur desktop */}
+      {/* Panel */}
       <div className={`fixed top-0 right-0 z-50 h-full
         w-full sm:w-[calc(100vw-4rem)] lg:w-[calc(100vw-14rem)]
         bg-white dark:bg-gray-900 shadow-2xl flex flex-col
@@ -292,24 +341,23 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
           </div>
         </div>
 
-        {/* Contenu : 1 colonne scrollable sur mobile, 2 colonnes sur lg+ */}
+        {/* Contenu */}
         <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
 
-          {/* ── COLONNE INFOS (gauche sur lg, section scrollable sur mobile) ── */}
+          {/* ── COLONNE INFOS ── */}
           <div className="lg:w-96 lg:shrink-0 lg:border-r border-gray-100 dark:border-gray-800
             overflow-y-auto px-4 sm:px-5 py-5 space-y-5
             border-b lg:border-b-0 border-gray-100 dark:border-gray-800">
 
-            {/* Badges */}
             <div className="flex flex-wrap gap-2">
               <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${prioriteStyle[priorite] || prioriteStyle["Basse"]}`}>
                 <span className={`w-2 h-2 rounded-full ${prioriteDot[priorite] || "bg-gray-400"}`} />
                 Priorité {priorite}
+                <SourceBadge source={sources.priorite} />
               </span>
               <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${conformiteStyle[conformite] || "bg-gray-100 text-gray-500"}`}>
                 {conformite}
               </span>
-              {/* Badges traité/répondu visibles seulement sur mobile dans cette zone */}
               {repondu && (
                 <span className="sm:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900/30 text-blue-500">
                   <Reply size={11} /> Répondu
@@ -324,11 +372,25 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
 
             {/* Infos */}
             <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl px-4">
-              <InfoRow label="Expéditeur"     value={email.expediteur} />
-              <InfoRow label="Profil"         value={s(email.profil)} />
-              <InfoRow label="Catégorie"      value={s(email.categorie)} />
-              <InfoRow label="Sous-catégorie" value={s(email.sous_categorie)} />
-              <InfoRow label="Urgence LLM"    value={email.urgence_llm || "—"} />
+              <InfoRow label="Expéditeur" value={email.expediteur} />
+              <InfoRow label="Profil"     value={s(email.profil)} />
+
+              <div className="flex items-start gap-3 py-2.5 border-b border-gray-100 dark:border-gray-800">
+                <span className="w-28 text-xs font-semibold text-gray-400 uppercase tracking-wide shrink-0 pt-0.5">Catégorie</span>
+                <span className="text-sm text-gray-800 dark:text-gray-200 flex-1 flex items-center flex-wrap gap-1">
+                  {s(email.categorie)}
+                  <SourceBadge source={sources.categorie} />
+                </span>
+              </div>
+
+              <div className="flex items-start gap-3 py-2.5 border-b border-gray-100 dark:border-gray-800">
+                <span className="w-28 text-xs font-semibold text-gray-400 uppercase tracking-wide shrink-0 pt-0.5">Sous-catégorie</span>
+                <span className="text-sm text-gray-800 dark:text-gray-200 flex-1 flex items-center flex-wrap gap-1">
+                  {s(email.sous_categorie)}
+                  <SourceBadge source={sources.sous_categorie} />
+                </span>
+              </div>
+
               <InfoRow label="Date" value={(() => {
                 const d = formatDate(email.date_classification);
                 return d ? `${d.dateFormatee} ${d.heure} (${d.relatif})` : "—";
@@ -348,6 +410,103 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
               </div>
             </div>
 
+            {/* Correction manuelle */}
+            <div>
+              <button
+                onClick={() => {
+                  setCorrectionOpen(o => !o);
+                  setCorrectionData({
+                    categorie:       email.categorie || "",
+                    sous_categorie:  email.sous_categorie || "",
+                    urgence_llm:     email.urgence_llm || "Moyenne",
+                    priorite_finale: email.priorite_finale || "Moyenne",
+                  });
+                  setCorrectionSucces(false);
+                }}
+                className="flex items-center gap-2 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
+              >
+                <Edit2 size={13} />
+                {correctionOpen ? "Annuler la correction" : "Corriger la classification"}
+              </button>
+
+              {correctionOpen && (
+                <div className="mt-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl p-4 space-y-3">
+
+                  {correctionSucces && (
+                    <div className="flex items-center gap-2 px-3 py-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                      <CheckCircle size={13} className="text-green-500" />
+                      <span className="text-xs text-green-700 dark:text-green-400 font-semibold">Correction enregistrée avec succès.</span>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Catégorie</label>
+                    <select
+                      value={correctionData.categorie}
+                      onChange={(e) => setCorrectionData({
+                        ...correctionData,
+                        categorie: e.target.value,
+                        sous_categorie: SOUS_CATEGORIES[e.target.value]?.[0] || ""
+                      })}
+                      className="mt-1 w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    >
+                      {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Sous-catégorie</label>
+                    <select
+                      value={correctionData.sous_categorie}
+                      onChange={(e) => setCorrectionData({ ...correctionData, sous_categorie: e.target.value })}
+                      className="mt-1 w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    >
+                      {(SOUS_CATEGORIES[correctionData.categorie] || []).map(s => <option key={s}>{s}</option>)}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Priorité finale</label>
+                      <select
+                        value={correctionData.priorite_finale}
+                        onChange={(e) => setCorrectionData({ ...correctionData, priorite_finale: e.target.value })}
+                        className="mt-1 w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                      >
+                        {PRIORITES.map(p => <option key={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={async () => {
+                      setCorrectionLoading(true);
+                      const res = await corrigerEmail(email.message_id, correctionData);
+                      setCorrectionLoading(false);
+                      if (res && res.success) {
+                        setCorrectionSucces(true);
+                        setSources({
+                          categorie:      'humain',
+                          sous_categorie: 'humain',
+                          priorite:       'humain',
+                        });
+                        onCorrection?.(email.message_id, {
+                          categorie:       correctionData.categorie,
+                          sous_categorie:  correctionData.sous_categorie,
+                          priorite_finale: correctionData.priorite_finale,
+                        });
+                        setTimeout(() => setCorrectionOpen(false), 2000);
+                      }
+                    }}
+                    disabled={correctionLoading}
+                    className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
+                  >
+                    {correctionLoading ? "Enregistrement..." : "Enregistrer la correction"}
+                  </button>
+                </div>
+              )}
+            </div>
+
             {/* Bouton Marquer traité */}
             <div className="pt-2">
               {!traite ? (
@@ -361,9 +520,44 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
                 </div>
               )}
             </div>
-          </div>
 
-          {/* ── COLONNE CONVERSATION (droite sur lg, section en dessous sur mobile) ── */}
+            {/* Bouton Supprimer */}
+            <div className="pt-1">
+              {!deleteConfirm ? (
+                <button
+                  onClick={() => setDeleteConfirm(true)}
+                  className="w-full py-2.5 rounded-xl border border-red-200 dark:border-red-800 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                >
+                  <Trash2 size={14} />
+                  Supprimer l'e-mail
+                </button>
+              ) : (
+                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-xl p-3 space-y-2">
+                  <p className="text-xs text-red-600 dark:text-red-400 font-semibold text-center">
+                    Supprimer définitivement cet e-mail ?
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setDeleteConfirm(false)}
+                      className="flex-1 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      onClick={handleDelete}
+                      disabled={deleting}
+                      className="flex-1 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
+                    >
+                      {deleting ? "Suppression..." : "Confirmer"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+          </div>{/* fin colonne infos */}
+
+          {/* ── COLONNE CONVERSATION ── */}
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 flex flex-col gap-4">
             <div>
               <div className="flex items-center gap-2 mb-3">
@@ -423,7 +617,7 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
         </div>
       </div>
 
-      {/* Modal confirmation */}
+      {/* Modal confirmation traité */}
       {confirm && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 px-4" onClick={() => setConfirm(false)}>
           <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-sm p-6 border border-gray-100 dark:border-gray-800" onClick={e => e.stopPropagation()}>
