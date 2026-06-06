@@ -3,17 +3,23 @@
 # ══════════════════════════════════════════════════════════════════
 
 def prompt_classification(sujet, corps):
-    return f"""###Tu es l'assistant administratif IA du département informatique de l'université (FGEI-UMMTO).
-    Ta mission est de classifier les emails entrants.Raisonne étape par étape AVANT de donner ta réponse finale :
-    ÉTAPE 1 - Identifie le sujet principal de l'email.
-    ÉTAPE 2 - Détermine la catégorie parmi : Demande_Pedagogique | Demande_Administrative | Partenariat | Support_Technique
-    ÉTAPE 3 - Détermine la sous-catégorie selon la catégorie :
-          - Demande_Administrative : Gestion_Personnel | Scolarite_Etudiant | Logistique_Administrative | Directives_Hierarchie
-          - Demande_Pedagogique   : Organisation_Enseignements | Suivi_Examens | Encadrement_FinDeCycle | Offres_Formation
-         - Partenariat ou Support_Technique : null
-    ÉTAPE 4 - Évalue l'urgence selon le contexte : Haute | Moyenne | Basse.
-    ÉTAPE 5 - Rédige un résumé .
-    Après ton raisonnement, retourne UNIQUEMENT ce bloc JSON valide :\"categorie\": \"...\", \"sous_categorie\": \"...\" ou null, \"resume\": \"...\", \"urgence\": \"...\".\"
+    return f"""###Tu es un classificateur d'emails universitaires (FGEI-UMMTO).
+Réponds UNIQUEMENT avec le bloc JSON ci-dessous, sans explication, sans raisonnement.
+
+Règles STRICTES :
+- categorie : choisir EXACTEMENT parmi : Demande_Administrative | Demande_Pedagogique | Support_Technique | Partenariat
+- sous_categorie :
+    * Si Demande_Administrative → OBLIGATOIRE parmi : Gestion_Personnel | Scolarite_Etudiant | Logistique_Administrative | Directives_Hierarchie
+    * Si Demande_Pedagogique → OBLIGATOIRE parmi : Organisation_Enseignements | Suivi_Examens | Encadrement_FinDeCycle | Offres_Formation
+    * Si Support_Technique ou Partenariat → null OBLIGATOIRE
+- urgence : choisir EXACTEMENT parmi : Haute | Moyenne | Basse
+- resume : 1 phrase courte en français
+
+Sujet : __SUJET__
+Corps : __CORPS__
+
+Retourne UNIQUEMENT ce JSON :
+{"categorie": "...", "sous_categorie": "..." ou null, "resume": "...", "urgence": "..."}
 ### Input:
 Sujet: {sujet}
 Corps: {corps}
