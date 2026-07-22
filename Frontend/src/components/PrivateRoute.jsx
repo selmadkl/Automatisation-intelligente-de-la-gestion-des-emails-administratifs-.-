@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
+import { isAuthenticated } from "../services/api"; // ajuste le chemin si besoin
 
 export default function PrivateRoute({ children }) {
-  const user = localStorage.getItem("user");
-  return user ? children : <Navigate to="/login" replace />;
+  return isAuthenticated() ? children : <Navigate to="/login" replace />;
 }

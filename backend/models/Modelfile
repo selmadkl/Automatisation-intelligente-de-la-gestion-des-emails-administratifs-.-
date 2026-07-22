@@ -27,7 +27,7 @@ TEMPLATE """{{- if .Messages }}
 
 PARAMETER stop "<|im_end|>"
 PARAMETER stop "<|endoftext|>"
-PARAMETER temperature 0.0
+PARAMETER temperature 0.1
 PARAMETER num_ctx 2048
 
 SYSTEM """Classifie cet email"""

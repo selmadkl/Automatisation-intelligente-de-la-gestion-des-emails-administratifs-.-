@@ -23,6 +23,7 @@ export default function EmailsPage() {
   const highlightId = searchParams.get('highlight');
   const [sortCol, setSortCol]     = useState("date_classification");
   const [sortDir, setSortDir]     = useState("desc");
+  
   useEffect(() => {
     if (highlightId && emails.length > 0) {
       const email = emails.find(e => e.message_id === highlightId);
@@ -38,7 +39,10 @@ export default function EmailsPage() {
     try { return JSON.parse(localStorage.getItem("emails_repondus")) || []; }
     catch { return []; }
   });
-
+  const [emailsLus, setEmailsLus] = useState(() => {
+   try { return JSON.parse(localStorage.getItem("emails_lus")) || []; }
+   catch { return []; }
+  });
   useEffect(() => {
     setLoading(true);
     fetchEmails().then(data => {
@@ -97,6 +101,14 @@ export default function EmailsPage() {
       localStorage.setItem("emails_repondus", JSON.stringify(updated));
       return updated;
     });
+  }
+  function handleLu(id) {
+     setEmailsLus(prev => {
+       if (prev.includes(id)) return prev;
+       const updated = [...prev, id];
+       localStorage.setItem("emails_lus", JSON.stringify(updated));
+       return updated;
+     });
   }
   function handleCorrection(message_id, nouvellesPriorities) {
   const avecSources = {
@@ -206,13 +218,17 @@ export default function EmailsPage() {
         {/* ── Zone scrollable ── */}
         <div className="flex-1 overflow-y-auto">
           <EmailsTable
-            emails={filtered}
-            onSelect={setSelectedEmail}
-            traites={traites}
-            sortCol={sortCol}
-            sortDir={sortDir}
-            onSort={handleSort}
-          />
+              emails={filtered}
+              onSelect={(email) => {
+                setSelectedEmail(email);
+                handleLu(email.message_id);
+              }}
+              traites={traites}
+              emailsLus={emailsLus}
+              sortCol={sortCol}
+              sortDir={sortDir}
+              onSort={handleSort}
+            />
         </div>
 
       </main>

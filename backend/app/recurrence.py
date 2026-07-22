@@ -22,7 +22,7 @@ collection = client.get_or_create_collection(
 
 model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-mpnet-base-v2")
 
-SEUIL_SIMILARITE = 0.75
+SEUIL_SIMILARITE = 0.65
 FENETRE_JOURS    = int(os.getenv("FENETRE_JOURS", "15"))
 
 

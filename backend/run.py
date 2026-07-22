@@ -13,9 +13,17 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.base import MIMEBase
 from email import encoders
+from datetime import timedelta
+from flask_jwt_extended import JWTManager, create_access_token, jwt_required
 from dotenv import load_dotenv
 load_dotenv()
+from werkzeug.security import check_password_hash
+import time
+import mimetypes
 
+tentatives_login = {"echecs": 0, "bloque_jusqu_a": 0}
+MAX_TENTATIVES = 5
+DUREE_BLOCAGE = 60
 app = Flask(__name__, static_folder="../dashboard/build", static_url_path="/")
 
 @app.route("/", defaults={"path": ""})
@@ -25,6 +33,9 @@ def serve_react(path):
         return send_from_directory(app.static_folder, path)
     return send_from_directory(app.static_folder, "index.html")
 CORS(app)
+app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET_KEY")
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=8)
+jwt = JWTManager(app)
 db.initialiser_bdd()
 
 
@@ -36,6 +47,7 @@ def get_gmail_service():
     return build("gmail", "v1", credentials=creds)
 
 @app.route('/api/attachments/<message_id>/<attachment_id>/<filename>', methods=['GET'])
+@jwt_required()
 def get_attachment(message_id, attachment_id, filename):
     try:
         service  = get_gmail_service()
@@ -54,7 +66,9 @@ def get_attachment(message_id, attachment_id, filename):
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+
 @app.route('/api/attachments/view/<message_id>/<attachment_id>/<filename>', methods=['GET'])
+@jwt_required()
 def view_attachment(message_id, attachment_id, filename):
     try:
         service  = get_gmail_service()
@@ -62,11 +76,22 @@ def view_attachment(message_id, attachment_id, filename):
             userId="me", messageId=message_id, id=attachment_id
         ).execute()
         data = base64.urlsafe_b64decode(att_data["data"])
-        return send_file(io.BytesIO(data), download_name=filename, as_attachment=False)
+
+        mimetype, _ = mimetypes.guess_type(filename)
+        if not mimetype:
+            mimetype = "application/octet-stream"
+
+        return send_file(
+            io.BytesIO(data),
+            download_name=filename,
+            as_attachment=False,
+            mimetype=mimetype
+        )
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/attachments/download/<message_id>/<attachment_id>/<filename>', methods=['GET'])
+@jwt_required()
 def download_attachment(message_id, attachment_id, filename):
     try:
         service  = get_gmail_service()
@@ -81,6 +106,7 @@ def download_attachment(message_id, attachment_id, filename):
 
 
 @app.route('/api/reply', methods=['POST'])
+@jwt_required()
 def send_reply():
     try:
         destinataire = request.form.get('destinataire')
@@ -118,6 +144,7 @@ def send_reply():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 @app.route('/api/emails', methods=['GET'])
+@jwt_required()
 def get_emails():
     categorie = request.args.get('categorie')
     priorite  = request.args.get('priorite')
@@ -141,6 +168,7 @@ def get_emails():
     return jsonify([dict(r) for r in rows])
 
 @app.route('/api/emails/<string:message_id>', methods=['GET'])
+@jwt_required()         
 def get_email(message_id):
     conn = sqlite3.connect(db.DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -153,6 +181,7 @@ def get_email(message_id):
         return jsonify({'error': 'Email non trouve'}), 404
     return jsonify(dict(row))
 @app.route('/api/emails/<string:message_id>/correction', methods=['PUT'])
+@jwt_required()
 def corriger_email(message_id):
     data = request.get_json()
     categorie      = data.get('categorie', '').strip()
@@ -174,6 +203,7 @@ def corriger_email(message_id):
     return jsonify({'success': True})
 
 @app.route('/api/emails/<message_id>', methods=['DELETE'])
+@jwt_required()
 def supprimer_email(message_id):
     try:
         conn = sqlite3.connect(db.DB_PATH)
@@ -185,6 +215,7 @@ def supprimer_email(message_id):
         return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/stats', methods=['GET'])
+@jwt_required()
 def get_stats():
     conn = sqlite3.connect(db.DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -206,14 +237,16 @@ def get_stats():
         'par_profil':    [dict(r) for r in par_profil],
     })
 @app.route('/api/recurrents', methods=['GET'])
+@jwt_required()
 def get_recurrents():
-    jours = request.args.get('jours', 30, type=int)
+    jours = request.args.get('jours', 15, type=int)
     conn = sqlite3.connect(db.DB_PATH)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
         """
         SELECT * FROM groupes_recurrents
         WHERE derniere_date >= datetime('now', ?)
+          AND occurrences >= 2
         ORDER BY occurrences DESC
         """,
         (f'-{jours} days',)
@@ -222,6 +255,7 @@ def get_recurrents():
     return jsonify([dict(r) for r in rows])
 
 @app.route('/api/recurrents/<int:groupe_id>/emails', methods=['GET'])
+@jwt_required()
 def get_emails_groupe(groupe_id):
     conn = sqlite3.connect(db.DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -240,6 +274,7 @@ def get_emails_groupe(groupe_id):
 
 
 @app.route('/api/expediteurs', methods=['GET'])
+@jwt_required()
 def get_expediteurs():
     conn = sqlite3.connect(db.DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -265,6 +300,7 @@ def ping():
     })
 
 @app.route('/api/expediteurs', methods=['POST'])
+@jwt_required()
 def add_expediteur():
     data = request.get_json()
     adresse = data.get('adresse_email', '').strip()
@@ -285,6 +321,7 @@ def add_expediteur():
         return jsonify({'error': 'Cet email existe déjà'}), 409
 
 @app.route('/api/expediteurs/<string:adresse>', methods=['PUT'])
+@jwt_required()
 def update_expediteur(adresse):
     data   = request.get_json()
     profil = data.get('profil', '').strip()
@@ -299,6 +336,7 @@ def update_expediteur(adresse):
     return jsonify({'success': True})
 
 @app.route('/api/expediteurs/<string:adresse>', methods=['DELETE'])
+@jwt_required()
 def delete_expediteur(adresse):
     conn = sqlite3.connect(db.DB_PATH)
     conn.execute("DELETE FROM expediteurs WHERE adresse_email = ?", (adresse,))
@@ -307,6 +345,7 @@ def delete_expediteur(adresse):
     return jsonify({'success': True})
 
 @app.route('/api/thread/<thread_id>', methods=['GET'])
+
 def get_thread(thread_id):
     try:
         service = get_gmail_service()
@@ -370,14 +409,44 @@ def get_thread(thread_id):
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 # Dans app.py
+
+
 @app.route('/api/login', methods=['POST'])
 def login():
+    maintenant = time.time()
+
+    if maintenant < tentatives_login["bloque_jusqu_a"]:
+        attente = int(tentatives_login["bloque_jusqu_a"] - maintenant)
+        return jsonify({
+            'success': False,
+            'message': f"Trop de tentatives. Réessayez dans {attente} secondes."
+        }), 429
+
     data  = request.get_json()
     email = data.get('email', '').strip()
     pwd   = data.get('password', '')
 
-    if email == os.getenv("DASHBOARD_EMAIL") and pwd == os.getenv("DASHBOARD_PASSWORD"):
-        return jsonify({'success': True, 'user': {'email': email, 'nom': 'Chef de Département'}})
+    email_attendu = os.getenv("DASHBOARD_EMAIL")
+    hash_attendu  = os.getenv("DASHBOARD_PASSWORD_HASH")
+
+    if email == email_attendu and hash_attendu and check_password_hash(hash_attendu, pwd):
+        tentatives_login["echecs"] = 0
+        token = create_access_token(identity=email)
+        return jsonify({
+            'success': True,
+            'access_token': token,
+            'user': {'email': email, 'nom': 'Chef de Département'}
+        })
+
+    tentatives_login["echecs"] += 1
+    if tentatives_login["echecs"] >= MAX_TENTATIVES:
+        tentatives_login["bloque_jusqu_a"] = maintenant + DUREE_BLOCAGE
+        tentatives_login["echecs"] = 0
+        return jsonify({
+            'success': False,
+            'message': "Trop de tentatives échouées. Compte bloqué temporairement."
+        }), 429
+
     return jsonify({'success': False, 'message': 'Email ou mot de passe incorrect.'}), 401
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

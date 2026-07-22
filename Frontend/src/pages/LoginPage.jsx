@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { Sun, Moon, Mail, Lock, LogIn } from "lucide-react";
+import { setAuthToken } from "../services/api"; // ajuste le chemin vers ton fichier api.js
 
 export default function LoginPage() {
   const { dark, setDark } = useTheme();
@@ -11,30 +12,32 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e) {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      const res = await fetch("http://127.0.0.1:5000/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password })
-      });
-      const data = await res.json();
-      if (data.success) {
-        localStorage.setItem("user", JSON.stringify(data.user));
-        navigate("/dashboard");
-      } else {
-        setError(data.message || "Email ou mot de passe incorrect.");
-      }
-    } catch {
-      setError("Impossible de contacter le serveur.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
+async function handleLogin(e) {
+  e.preventDefault();
+  setError("");
+  setLoading(true);
+  try {
+    const res = await fetch("http://127.0.0.1:5000/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim(), password })
+    });
+    const data = await res.json();
+    if (data.success) {
+      localStorage.setItem("token", data.access_token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      setAuthToken(data.access_token);
+      navigate("/dashboard");
+    } else {
+      setError(data.message || "Email ou mot de passe incorrect.");
+    }
+  } catch {
+    setError("Impossible de contacter le serveur.");
+  } finally {
+    setLoading(false);
+  }
+}
   return (
     <div className="min-h-screen flex flex-col bg-gray-100 dark:bg-gray-950 transition-colors duration-300">
 

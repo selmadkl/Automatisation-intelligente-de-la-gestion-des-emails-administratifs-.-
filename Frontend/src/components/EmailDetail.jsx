@@ -1,5 +1,5 @@
 import { X, Mail, Brain, CheckCircle, Paperclip, Reply, Download, Eye, ChevronDown, ChevronUp, Send, Trash2, Edit2 } from "lucide-react";
-import { corrigerEmail, supprimerEmail } from "../services/api";
+import { corrigerEmail, supprimerEmail, fetchAttachmentBlob, telechargerAttachment } from "../services/api";
 import { useState, useEffect, useRef } from "react";
 
 function formatDate(dateStr) {
@@ -22,7 +22,11 @@ function formatDate(dateStr) {
 
   return { dateFormatee, heure, relatif };
 }
-
+function extraireEmail(str) {              // ← AJOUTE ICI
+  if (!str) return "—";
+  const match = str.match(/<(.+)>/);
+  return match ? match[1] : str;
+}
 const prioriteStyle = {
   Haute:   "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400",
   Moyenne: "bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400",
@@ -127,15 +131,19 @@ function ThreadMessage({ msg, isLast, messageId, onReplyClick }) {
                     <Paperclip size={12} className="text-indigo-500" />
                     <span className="text-xs text-gray-700 dark:text-gray-300 max-w-[100px] truncate">{pj.nom}</span>
                     <div className="flex gap-1">
-                      <a href={`http://127.0.0.1:5000/api/attachments/view/${msg.id}/${pj.attachment_id}/${pj.nom}`}
-                        target="_blank" rel="noreferrer"
+                      <button
+                        onClick={async () => {
+                          const url = await fetchAttachmentBlob(msg.id, pj.attachment_id, pj.nom);
+                          if (url) window.open(url, "_blank");
+                        }}
                         className="p-1 rounded text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30">
                         <Eye size={11} />
-                      </a>
-                      <a href={`http://127.0.0.1:5000/api/attachments/download/${msg.id}/${pj.attachment_id}/${pj.nom}`}
+                      </button>
+                      <button
+                        onClick={() => telechargerAttachment(msg.id, pj.attachment_id, pj.nom)}
                         className="p-1 rounded text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
                         <Download size={11} />
-                      </a>
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -177,7 +185,12 @@ function ReplyBox({ email, onRepondu, onClose }) {
       formData.append("thread_id",    email.thread_id || "");
       files.forEach(f => formData.append("attachments", f));
 
-      const res  = await fetch("http://127.0.0.1:5000/api/reply", { method: "POST", body: formData });
+      const token = localStorage.getItem("token"); // adapte le nom de clé si différent
+      const res = await fetch("http://127.0.0.1:5000/api/reply", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
       const data = await res.json();
 
       if (data.success) { setSent(true); onRepondu(email.message_id); }
@@ -196,11 +209,13 @@ function ReplyBox({ email, onRepondu, onClose }) {
   );
 
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-      <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-        <span className="text-xs font-semibold text-gray-500 truncate">À : {email.expediteur}</span>
-        <button onClick={onClose}><X size={13} className="text-gray-400 hover:text-gray-600" /></button>
-      </div>
+  <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden flex flex-col max-h-[50vh]">
+    <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between shrink-0">
+      <span className="text-xs font-semibold text-gray-500 truncate">À : {extraireEmail(email.expediteur)}</span>
+      <button onClick={onClose}><X size={13} className="text-gray-400 hover:text-gray-600" /></button>
+    </div>
+
+    <div className="flex-1 overflow-y-auto">
       <textarea
         value={corps}
         onChange={e => setCorps(e.target.value)}
@@ -222,22 +237,24 @@ function ReplyBox({ email, onRepondu, onClose }) {
         </div>
       )}
       {error && <p className="px-4 py-1 text-xs text-red-500">{error}</p>}
-      <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
-        <button onClick={() => fileInputRef.current?.click()}
-          className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-indigo-600 font-semibold">
-          <Paperclip size={13} />
-          Joindre
-        </button>
-        <input ref={fileInputRef} type="file" multiple className="hidden"
-          onChange={e => setFiles(prev => [...prev, ...Array.from(e.target.files)])} />
-        <button onClick={handleSend} disabled={sending || !corps.trim()}
-          className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold">
-          <Send size={12} />
-          {sending ? "Envoi..." : "Envoyer"}
-        </button>
-      </div>
     </div>
-  );
+
+    <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between shrink-0">
+      <button onClick={() => fileInputRef.current?.click()}
+        className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-indigo-600 font-semibold">
+        <Paperclip size={13} />
+        Joindre
+      </button>
+      <input ref={fileInputRef} type="file" multiple className="hidden"
+        onChange={e => setFiles(prev => [...prev, ...Array.from(e.target.files)])} />
+      <button onClick={handleSend} disabled={sending || !corps.trim()}
+        className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold">
+        <Send size={12} />
+        {sending ? "Envoi..." : "Envoyer"}
+      </button>
+    </div>
+  </div>
+);
 }
 
 export default function EmailDetail({ email, onClose, traites, onTraiter, repondus, onRepondu, onCorrection, onDelete }) {
@@ -324,7 +341,7 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
               <h2 className="text-sm font-bold text-gray-800 dark:text-white truncate">
                 {email.sujet || "Sans objet"}
               </h2>
-              <p className="text-xs text-gray-400 mt-0.5 truncate">{email.expediteur}</p>
+              <p className="text-xs text-gray-400 mt-0.5 truncate">{extraireEmail(email.expediteur)}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 ml-2">
@@ -372,7 +389,7 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
 
             {/* Infos */}
             <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl px-4">
-              <InfoRow label="Expéditeur" value={email.expediteur} />
+              <InfoRow label="Expéditeur" value={extraireEmail(email.expediteur)} />
               <InfoRow label="Profil"     value={s(email.profil)} />
 
               <div className="flex items-start gap-3 py-2.5 border-b border-gray-100 dark:border-gray-800">
@@ -559,7 +576,7 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
 
           {/* ── COLONNE CONVERSATION ── */}
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 flex flex-col gap-4">
-            <div>
+              <div className="shrink-0">   {/* ← ajouté */}
               <div className="flex items-center gap-2 mb-3">
                 <Mail size={14} className="text-gray-400" />
                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
@@ -597,13 +614,15 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
             </div>
 
             {replyOpen && (
-              <ReplyBox email={email} onRepondu={onRepondu} onClose={() => setReplyOpen(false)} />
+              <div className="shrink-0">   {/* ← wrapper ajouté */}
+                <ReplyBox email={email} onRepondu={onRepondu} onClose={() => setReplyOpen(false)} />
+              </div>
             )}
 
             {!replyOpen && (
               <button
                 onClick={() => setReplyOpen(true)}
-                className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-semibold transition-colors
+                className={`shrink-0 flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-semibold transition-colors
                   ${repondu
                     ? "border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 text-blue-500"
                     : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200"
@@ -619,7 +638,7 @@ export default function EmailDetail({ email, onClose, traites, onTraiter, repond
 
       {/* Modal confirmation traité */}
       {confirm && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 px-4" onClick={() => setConfirm(false)}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 px-4" onClick={() => setConfirm(false)}>
           <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-sm p-6 border border-gray-100 dark:border-gray-800" onClick={e => e.stopPropagation()}>
             <h3 className="text-sm font-bold text-gray-800 dark:text-white mb-2">Confirmer l'action</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">Voulez-vous marquer cet e-mail comme traité ? Cette action est irréversible.</p>

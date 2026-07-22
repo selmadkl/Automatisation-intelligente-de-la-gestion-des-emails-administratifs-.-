@@ -3,7 +3,7 @@ import Sidebar from "../components/Sidebar";
 import { Mail, AlertTriangle, Clock, CheckCircle, TrendingUp, RefreshCw } from "lucide-react";
 import CategoriesChart from "../components/charts/CategoriesChart";
 import PrioriteChart from "../components/charts/PrioriteChart";
-import { fetchStats, fetchRecurrents } from "../services/api";
+import { fetchStats, fetchRecurrents, fetchEmailsGroupe } from "../services/api";
 import { useNavigate } from "react-router-dom";
 
 export default function DashboardPage() {
@@ -36,16 +36,15 @@ export default function DashboardPage() {
     }
     setGroupeOuvert(groupe.id);
     if (!emailsGroupe[groupe.id]) {
-      const res = await fetch(`http://localhost:5000/api/recurrents/${groupe.id}/emails`);
-      const data = await res.json();
-      setEmailsGroupe(prev => ({ ...prev, [groupe.id]: data }));
+      const data = await fetchEmailsGroupe(groupe.id);
+      setEmailsGroupe(prev => ({ ...prev, [groupe.id]: Array.isArray(data) ? data : [] }));
     }
   };
 
   useEffect(() => {
     const load = () => {
       fetchStats().then(data => { if (data) setStats(data); });
-      fetchRecurrents().then(data => { if (data) setRecurrents(data); });
+      fetchRecurrents().then(data => { if (Array.isArray(data)) setRecurrents(data); });
     };
     load();
     const interval = setInterval(load, 20000);

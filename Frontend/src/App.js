@@ -5,6 +5,10 @@ import DashboardPage from "./pages/DashboardPage";
 import EmailsPage from "./pages/EmailsPage";
 import ExpediteurPage from "./pages/ExpediteurPage";
 import PrivateRoute from "./components/PrivateRoute";
+import { setAuthToken } from "./services/api"; // adapte le chemin selon où est App.jsx
+
+const savedToken = localStorage.getItem("token");
+if (savedToken) setAuthToken(savedToken);
 
 function App() {
   return (

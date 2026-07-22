@@ -7,6 +7,11 @@ function formatDate(dateStr) {
   const heure = date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   return { dateFormatee, heure };
 }
+function extraireEmail(str) {              // ← AJOUTE ICI
+  if (!str) return "—";
+  const match = str.match(/<(.+)>/);
+  return match ? match[1] : str;
+}
 
 const prioriteStyle = {
   Haute:   "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400",
@@ -27,7 +32,7 @@ function SortIcon({ col, sortCol, sortDir }) {
     : <ChevronDown size={12} className="text-indigo-500 ml-1 inline" />;
 }
 
-export default function EmailsTable({ emails = [], onSelect, traites = [], sortCol, sortDir, onSort }) {
+export default function EmailsTable({ emails = [], onSelect, traites = [], sortCol, sortDir, onSort, emailsLus = [] }) {    
   return (
     <>
       {/* ── MOBILE : cartes ── */}
@@ -53,8 +58,8 @@ export default function EmailsTable({ emails = [], onSelect, traites = [], sortC
                   </span>
                   <span className="text-xs text-gray-400">{d.dateFormatee} {d.heure}</span>
                 </div>
-                <p className="text-sm font-semibold text-gray-800 dark:text-white truncate">{email.expediteur}</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">{email.sujet}</p>
+                <p className={`text-sm truncate ${!emailsLus.includes(email.message_id) ? "font-bold text-gray-900 dark:text-white" : "font-semibold text-gray-800 dark:text-white"}`}>{extraireEmail(email.expediteur)}</p>
+                <p className={`text-sm truncate mt-0.5 ${!emailsLus.includes(email.message_id) ? "font-semibold text-gray-700 dark:text-gray-300" : "text-gray-500 dark:text-gray-400"}`}>{email.sujet}</p>
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   <span className="text-xs text-gray-400 bg-gray-50 dark:bg-gray-800 px-2 py-0.5 rounded-lg">
                     {(email.categorie || "").replace(/_/g, " ")}
@@ -135,10 +140,10 @@ export default function EmailsTable({ emails = [], onSelect, traites = [], sortC
                         {email.priorite_finale}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-gray-700 dark:text-gray-300 font-medium truncate max-w-[160px]">
-                      {email.expediteur}
+                    <td className={`px-5 py-3.5 truncate max-w-[160px] ${!emailsLus.includes(email.message_id) ? "font-bold text-gray-900 dark:text-white" : "font-medium text-gray-700 dark:text-gray-300"}`}>
+                      {extraireEmail(email.expediteur)}
                     </td>
-                    <td className="px-5 py-3.5 text-gray-700 dark:text-gray-200 truncate max-w-[200px]">
+                    <td className={`px-5 py-3.5 truncate max-w-[200px] ${!emailsLus.includes(email.message_id) ? "font-semibold text-gray-800 dark:text-gray-100" : "text-gray-700 dark:text-gray-200"}`}>
                       {email.sujet}
                     </td>
                     <td className="px-5 py-3.5 text-gray-500 dark:text-gray-400 text-xs hidden lg:table-cell">
